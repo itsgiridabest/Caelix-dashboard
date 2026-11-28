@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="en" data-theme="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ede8d0">
+<meta name="description" content="Caelix Mission Control - a featherweight console for the Arduino UNO Q.">
+<title>Caelix Mission Control</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js" defer></script>
+<script src="assets/extras.js" defer></script>
+<script src="assets/shell.js" defer></script>
+<script src="assets/ai.js" defer></script>
+<script src="assets/world.js" defer></script>
+</head>
+<body>
+
+<header class="hdr">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <div class="brand-text">
+      <span class="brand-name">Caelix</span>
+      <span class="brand-sub" id="brandSub">mission control</span>
+    </div>
+  </div>
+
+  <div class="hdr-meta">
+    <span class="chip" id="connBadge" data-state="boot" title="Data source"><i class="dot"></i><span id="connText">connecting</span></span>
+    <span class="chip chip-quiet" id="boardChip">UNO Q</span>
+    <span class="chip chip-quiet mono" id="uptimeChip">--:--:--</span>
+    <a class="icon-btn" id="settingsBtn" href="#/settings" title="Settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+    </a>
+    <button class="icon-btn" id="btnFull" type="button" title="Fullscreen (F)" aria-label="Fullscreen">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<nav class="nav" id="nav" aria-label="Sections">
+  <a href="#/overview" data-route="overview" class="on">Overview</a>
+  <a href="#/assistant" data-route="assistant">Assistant</a>
+  <a href="#/telemetry" data-route="telemetry">Telemetry</a>
+  <a href="#/cyber" data-route="cyber">Cyber</a>
+  <a href="#/terminal" data-route="terminal">Terminal</a>
+  <a href="#/integrations" data-route="integrations">Integrations</a>
+  <a href="#/settings" data-route="settings">Settings</a>
+</nav>
+
+<main class="pages" id="pages">
+
+  <!-- ================================================== OVERVIEW ======== -->
+  <section class="page grid on" data-page="overview">
+
+    <section class="panel span-4" id="pGauges" data-widget="vitals" aria-label="Vitals">
+      <div class="panel-head">
+        <h2>Vitals</h2>
+        <span class="panel-note" id="loadNote">--</span>
+      </div>
+      <div class="gauges">
+        <div class="gauge" data-tone="accent">
+          <svg viewBox="0 0 100 100" role="img" aria-label="CPU load">
+            <circle class="track" cx="50" cy="50" r="43" pathLength="100"/>
+            <circle class="value" id="arcCpu" cx="50" cy="50" r="43" pathLength="100" stroke-dasharray="0 100"/>
+          </svg>
+          <div class="gauge-label"><b id="vCpu">--</b><span>cpu</span></div>
+        </div>
+        <div class="gauge" data-tone="ink">
+          <svg viewBox="0 0 100 100" role="img" aria-label="Memory used">
+            <circle class="track" cx="50" cy="50" r="43" pathLength="100"/>
+            <circle class="value" id="arcRam" cx="50" cy="50" r="43" pathLength="100" stroke-dasharray="0 100"/>
+          </svg>
+          <div class="gauge-label"><b id="vRam">--</b><span>ram</span></div>
+        </div>
+        <div class="gauge" data-tone="warn" id="gaugeTemp">
+          <svg viewBox="0 0 100 100" role="img" aria-label="SoC temperature">
+            <circle class="track" cx="50" cy="50" r="43" pathLength="100"/>
+            <circle class="value" id="arcTemp" cx="50" cy="50" r="43" pathLength="100" stroke-dasharray="0 100"/>
+          </svg>
+          <div class="gauge-label"><b id="vTemp">--</b><span>&deg;C</span></div>
+        </div>
+      </div>
+      <div class="mini-stats">
+        <div><span>load 1/5/15</span><b id="vLoad">--</b></div>
+        <div><span>clock</span><b id="vFreq">--</b></div>
+        <div><span>swap</span><b id="vSwap">--</b></div>
+        <div><span>tasks</span><b id="vTasks">--</b></div>
+      </div>
+    </section>
+
+    <section class="panel span-5" id="pChart" data-widget="trend" aria-label="Trend chart">
+      <div class="panel-head">
+        <h2>Trend</h2>
+        <div class="seg" id="chartTabs" role="tablist" aria-label="Chart series">
+          <button type="button" data-series="cpu" class="on" role="tab" aria-selected="true">cpu</button>
+          <button type="button" data-series="ram" role="tab" aria-selected="false">ram</button>
+          <button type="button" data-series="net" role="tab" aria-selected="false">net</button>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="chartMain" aria-label="Live trend"></canvas></div>
+      <div class="chart-foot"><span>last three minutes</span><span class="mono" id="chartNow">--</span></div>
+    </section>
+
+    <section class="panel span-3" id="pInfo" data-widget="system" aria-label="System information">
+      <div class="panel-head">
+        <h2>System</h2>
+        <span class="panel-note" id="modeNote">--</span>
+      </div>
+      <dl class="kv">
+        <div><dt>host</dt><dd id="kHost">--</dd></div>
+        <div><dt>board</dt><dd id="kBoard">--</dd></div>
+        <div><dt>soc</dt><dd id="kSoc">--</dd></div>
+        <div><dt>mcu</dt><dd id="kMcu">--</dd></div>
+        <div><dt>os</dt><dd id="kOs">--</dd></div>
+        <div><dt>kernel</dt><dd id="kKernel">--</dd></div>
+        <div><dt>ip</dt><dd id="kIp">--</dd></div>
+      </dl>
+      <div class="disk">
+        <div class="disk-head"><span>storage</span><span class="mono" id="vDisk">--</span></div>
+        <div class="bar"><i id="diskBar"></i></div>
+      </div>
+      <div class="actions" id="actions">
+        <button class="btn danger" type="button" data-action="reboot" hidden>Reboot board</button>
+        <button class="btn" type="button" data-action="shutdown" hidden>Power off</button>
+      </div>
+    </section>
+
+    <section class="panel span-4" data-widget="clock" aria-label="Clocks">
+      <div class="panel-head">
+        <h2>Clocks</h2>
+        <span class="panel-note" id="clockZone">local</span>
+      </div>
+      <div class="clock-now">
+        <b class="mono" id="clockTime">--:--:--</b>
+        <span id="clockDate">&mdash;</span>
+      </div>
+      <div class="zones" id="clockZones"></div>
+    </section>
+
+    <section class="panel span-3" data-widget="pet" aria-label="Companion">
+      <div class="panel-head">
+        <h2>Companion</h2>
+        <span class="panel-note" id="petMood">calm</span>
+      </div>
+      <div class="pet" id="pet"></div>
+      <div class="chart-foot"><span id="petLine">watching the board</span><span id="petAge">0h</span></div>
+    </section>
+
+    <section class="panel span-5" data-widget="feed" aria-label="Activity feed">
+      <div class="panel-head">
+        <h2>Activity</h2>
+        <span class="panel-note" id="feedCount">0 events</span>
+      </div>
+      <ol class="feed" id="feedList"></ol>
+    </section>
+
+    <section class="panel span-4" id="pWeather" data-widget="weather" aria-label="Weather">
+      <div class="panel-head">
+        <h2>Weather</h2>
+        <span class="panel-note" id="wxPlace">&mdash;</span>
+      </div>
+      <div id="wxBody">
+        <div class="wx-main">
+          <div class="wx-glyph" id="wxGlyph" aria-hidden="true"></div>
+          <div class="wx-now">
+            <b class="mono" id="wxTemp">--</b>
+            <span id="wxLabel">&mdash;</span>
+          </div>
+        </div>
+        <div class="wx-meta">
+          <div><span>feels</span><b id="wxFeels">--</b></div>
+          <div><span>wind</span><b id="wxWind">--</b></div>
+          <div><span>humidity</span><b id="wxHum">--</b></div>
+          <div><span>rain</span><b id="wxRain">--</b></div>
+        </div>
+        <div class="wx-days" id="wxDays"></div>
+        <div class="wx-foot">
+          <span id="wxSun">&mdash;</span>
+          <span id="wxMoon">&mdash;</span>
+        </div>
+      </div>
+      <div class="empty" id="wxEmpty" hidden>
+        <p>No location yet. Set a city in settings, or let the browser find you.</p>
+        <button class="btn" type="button" id="wxLocate">Use my location</button>
+      </div>
+    </section>
+
+    <section class="panel span-5" id="pNews" data-widget="wire" aria-label="News wire">
+      <div class="panel-head">
+        <h2>Wire</h2>
+        <span class="panel-note" id="newsSource">hacker news</span>
+      </div>
+      <ol class="news" id="newsList">
+        <li><span class="news-meta">loading the wire&hellip;</span></li>
+      </ol>
+      <div class="chart-foot">
+        <span id="newsStamp">&mdash;</span>
+        <button class="link" type="button" id="newsRefresh">refresh</button>
+      </div>
+    </section>
+
+    <section class="panel span-3" id="pMarkets" data-widget="markets" aria-label="Markets">
+      <div class="panel-head">
+        <h2>Markets</h2>
+        <span class="panel-note" id="mktsStamp">&mdash;</span>
+      </div>
+      <div class="mkts" id="mktsList">
+        <div class="mkt"><span>loading&hellip;</span></div>
+      </div>
+      <div class="chart-foot"><span class="mono">coingecko &middot; usd</span></div>
+    </section>
+
+  </section>
+
+  <!-- ================================================= ASSISTANT ======== -->
+  <section class="page grid" data-page="assistant">
+
+    <section class="panel span-7" data-widget="assistant" aria-label="Assistant">
+      <div class="panel-head">
+        <h2>Assistant</h2>
+        <span class="panel-note" id="aiNote">local rules &middot; no cloud</span>
+      </div>
+      <div class="chat" id="chatLog"></div>
+      <form class="chat-bar" id="chatForm">
+        <span class="prompt" aria-hidden="true">&rsaquo;</span>
+        <input id="chatInput" type="text" placeholder="Ask about the board, or type help" autocomplete="off">
+        <button class="btn" type="button" id="chatMic" hidden title="Voice input">mic</button>
+        <button class="btn" type="submit">send</button>
+      </form>
+      <div class="chips" id="chatSuggest"></div>
+    </section>
+
+    <section class="panel span-5" data-widget="routines" aria-label="Routines">
+      <div class="panel-head">
+        <h2>Routines</h2>
+        <span class="panel-note" id="routineNote">none</span>
+      </div>
+      <div class="routine-form">
+        <select id="routineWhen" aria-label="Watch">
+          <option value="temp">temp</option>
+          <option value="cpu">cpu</option>
+          <option value="ram">ram</option>
+          <option value="every">every</option>
+        </select>
+        <select id="routineOp" aria-label="Condition">
+          <option value="above">above</option>
+          <option value="below">below</option>
+        </select>
+        <input id="routineValue" type="number" min="0" max="1000" value="75" aria-label="Threshold">
+        <select id="routineAction" aria-label="Action">
+          <option value="notify">notify</option>
+          <option value="wave">matrix wave</option>
+          <option value="sound">chime</option>
+          <option value="theme">next theme</option>
+        </select>
+        <button class="btn" type="button" id="routineAdd">add</button>
+      </div>
+      <ul class="routines" id="routineList"></ul>
+      <div class="chart-foot"><span id="routineStamp">schedules run in this browser</span></div>
+    </section>
+
+    <section class="panel span-7" data-widget="insights" aria-label="Insights">
+      <div class="panel-head">
+        <h2>Insights</h2>
+        <span class="panel-note" id="insightStamp">&mdash;</span>
+      </div>
+      <div class="insight-body" id="insightBody">
+        <p class="set-note">Nothing analysed yet. The assistant reads the history buffer in this browser - no cloud model, no API key.</p>
+      </div>
+      <div class="btn-row">
+        <button class="btn" type="button" id="insightRun">Analyse history</button>
+        <button class="btn" type="button" id="insightReport">Daily summary</button>
+      </div>
+    </section>
+
+    <section class="panel span-5" data-widget="achievements" aria-label="Achievements">
+      <div class="panel-head">
+        <h2>Achievements</h2>
+        <span class="panel-note" id="achNote">0 / 0</span>
+      </div>
+      <ul class="ach" id="achList"></ul>
+    </section>
+
+  </section>
+
+  <!-- ================================================= TELEMETRY ======== -->
+  <section class="page grid" data-page="telemetry">
+
+    <section class="panel span-8" data-widget="history" aria-label="History">
+      <div class="panel-head">
+        <h2>History</h2>
+        <div class="seg" id="histRange" role="group" aria-label="Range">
+          <button type="button" data-range="15" class="on">15m</button>
+          <button type="button" data-range="60">1h</button>
+          <button type="button" data-range="360">6h</button>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="chartHist" aria-label="History"></canvas></div>
+      <div class="legend" id="histLegend"></div>
+      <div class="chart-foot"><span id="histStamp">&mdash;</span><span id="histPoints">0 samples</span></div>
+    </section>
+
+    <section class="panel span-4" data-widget="alerts" aria-label="Thresholds">
+      <div class="panel-head">
+        <h2>Thresholds</h2>
+        <span class="panel-note" id="alertNote">off</span>
+      </div>
+      <div class="set-row"><span class="set-label">temp above</span>
+        <input class="num-input" id="limitTemp" type="number" min="0" max="120" value="75" aria-label="Temperature limit">&nbsp;&deg;C</div>
+      <div class="set-row"><span class="set-label">cpu above</span>
+        <input class="num-input" id="limitCpu" type="number" min="0" max="100" value="90" aria-label="CPU limit">&nbsp;%</div>
+      <div class="set-row"><span class="set-label">ram above</span>
+        <input class="num-input" id="limitRam" type="number" min="0" max="100" value="85" aria-label="Memory limit">&nbsp;%</div>
+      <div class="set-row"><span class="set-label">alerts on</span>
+        <button class="switch" type="button" role="switch" aria-checked="false" data-toggle="alerts"><i></i></button></div>
+      <div class="btn-row">
+        <button class="btn" type="button" id="csvExport">Export csv</button>
+      </div>
+    </section>
+
+    <section class="panel span-4" id="pCores" data-widget="cores" aria-label="CPU cores">
+      <div class="panel-head">
+        <h2>Cores</h2>
+        <span class="panel-note" id="coreNote">--</span>
+      </div>
+      <div class="cores" id="cores"></div>
+    </section>
+
+    <section class="panel span-4" id="pNet" data-widget="network" aria-label="Network">
+      <div class="panel-head">
+        <h2>Network</h2>
+        <span class="panel-note mono" id="netIface">--</span>
+      </div>
+      <div class="net-nums">
+        <div><span>down</span><b class="mono" id="netRx">--</b></div>
+        <div><span>up</span><b class="mono" id="netTx">--</b></div>
+      </div>
+      <div class="chart-wrap"><canvas id="chartNet" aria-label="Network throughput"></canvas></div>
+      <div class="chart-foot"><span class="mono" id="netTotals">--</span></div>
+    </section>
+
+    <section class="panel span-4" id="pMatrix" data-widget="matrix" aria-label="MCU LED matrix">
+      <div class="panel-head">
+        <h2>Led matrix</h2>
+        <span class="panel-note" id="mcuStatus">offline</span>
+      </div>
+      <div class="matrix-wrap"><div class="matrix" id="matrix" role="grid" aria-label="13 by 8 LED matrix"></div></div>
+      <div class="matrix-controls">
+        <label class="slider" for="mBright">
+          <span>bright</span>
+          <input type="range" id="mBright" min="5" max="100" step="1" value="60">
+          <b class="mono" id="mBrightVal">60</b>
+        </label>
+        <div class="btn-row">
+          <button class="btn" type="button" data-matrix="clear">clear</button>
+          <button class="btn" type="button" data-matrix="wave">wave</button>
+          <button class="btn" type="button" data-matrix="invert">invert</button>
+        </div>
+      </div>
+      <div class="mcu-telemetry" id="mcuTelemetry"></div>
+    </section>
+
+  </section>
+
+  <!-- ===================================================== CYBER ======== -->
+  <section class="page grid" data-page="cyber">
+
+    <section class="panel span-6" data-widget="devices" aria-label="Network devices">
+      <div class="panel-head">
+        <h2>Devices</h2>
+        <span class="panel-note" id="devNote">reading arp table</span>
+      </div>
+      <div class="table-scroll">
+        <table class="procs">
+          <thead><tr><th scope="col">ip</th><th scope="col">mac</th><th scope="col">if</th><th scope="col">seen</th></tr></thead>
+          <tbody id="devBody"></tbody>
+        </table>
+      </div>
+      <div class="chart-foot"><span class="mono">from /proc/net/arp on the board</span></div>
+    </section>
+
+    <section class="panel span-6" data-widget="wireless" aria-label="Radio">
+      <div class="panel-head">
+        <h2>Radio</h2>
+        <span class="panel-note" id="wifiIface">&mdash;</span>
+      </div>
+      <div class="stat-grid">
+        <div><span>signal</span><b id="wifiSignal">--</b></div>
+        <div><span>quality</span><b id="wifiQuality">--</b></div>
+        <div><span>latency</span><b id="wifiLatency">--</b></div>
+        <div><span>retrans</span><b id="wifiRetrans">--</b></div>
+      </div>
+      <div class="bar"><i id="wifiBar"></i></div>
+      <ol class="feed" id="secList"></ol>
+    </section>
+
+    <section class="panel span-5" data-widget="dns" aria-label="DNS lookup">
+      <div class="panel-head">
+        <h2>Resolve</h2>
+        <span class="panel-note" id="dnsStamp">&mdash;</span>
+      </div>
+      <form class="chat-bar" id="dnsForm">
+        <span class="prompt" aria-hidden="true">@</span>
+        <input id="dnsInput" type="text" placeholder="example.com" autocomplete="off" spellcheck="false">
+        <button class="btn" type="submit">look up</button>
+      </form>
+      <dl class="kv" id="dnsOut"><div><dt>result</dt><dd>nothing yet</dd></div></dl>
+    </section>
+
+    <section class="panel span-3" data-widget="sockets" aria-label="Sockets">
+      <div class="panel-head">
+        <h2>Sockets</h2>
+        <span class="panel-note" id="sockNote">&mdash;</span>
+      </div>
+      <dl class="kv">
+        <div><dt>listening</dt><dd id="sockListen">--</dd></div>
+        <div><dt>established</dt><dd id="sockEstab">--</dd></div>
+        <div><dt>time wait</dt><dd id="sockWait">--</dd></div>
+        <div><dt>arp entries</dt><dd id="sockArp">--</dd></div>
+      </dl>
+    </section>
+
+    <section class="panel span-4" data-widget="security" aria-label="Security timeline">
+      <div class="panel-head">
+        <h2>Timeline</h2>
+        <span class="panel-note">security events</span>
+      </div>
+      <ol class="feed" id="secTimeline"></ol>
+    </section>
+
+  </section>
+
+  <!-- ==================================================== TERMINAL ====== -->
+  <section class="page grid" data-page="terminal">
+
+    <section class="panel span-8" data-widget="terminal" aria-label="Terminal">
+      <div class="panel-head">
+        <h2>Terminal</h2>
+        <span class="panel-note" id="termNote">dashboard commands &middot; type help</span>
+      </div>
+      <div class="term" id="termOut"></div>
+      <form class="chat-bar" id="termForm">
+        <span class="prompt" aria-hidden="true">&rsaquo;</span>
+        <input id="termInput" type="text" placeholder="help" autocomplete="off" spellcheck="false" autocapitalize="off">
+        <button class="btn" type="submit">run</button>
+      </form>
+    </section>
+
+    <section class="panel span-4" id="pLogs" data-widget="log" aria-label="System log">
+      <div class="panel-head">
+        <h2>Log</h2>
+        <div class="seg" id="logFilter" role="tablist" aria-label="Log filter">
+          <button type="button" data-lvl="all" class="on" role="tab" aria-selected="true">all</button>
+          <button type="button" data-lvl="warn" role="tab" aria-selected="false">warn+</button>
+        </div>
+      </div>
+      <div class="logs" id="logList" tabindex="0"></div>
+    </section>
+
+    <section class="panel span-8" id="pProcs" data-widget="processes" aria-label="Processes">
+      <div class="panel-head">
+        <h2>Processes</h2>
+        <span class="panel-note" id="procNote">--</span>
+      </div>
+      <div class="table-scroll">
+        <table class="procs">
+          <thead><tr><th scope="col">pid</th><th scope="col">name</th><th scope="col" class="num">cpu</th><th scope="col" class="num">mem</th><th scope="col"><span class="sr">action</span></th></tr></thead>
+          <tbody id="procBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel span-4" data-widget="soundboard" aria-label="Soundboard">
+      <div class="panel-head">
+        <h2>Soundboard</h2>
+        <span class="panel-note">webaudio</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn" type="button" data-tone="tick">tick</button>
+        <button class="btn" type="button" data-tone="chime">chime</button>
+        <button class="btn" type="button" data-tone="chirp">chirp</button>
+        <button class="btn" type="button" data-tone="buzz">buzz</button>
+      </div>
+      <div class="set-row"><span class="set-label">sounds on alerts</span>
+        <button class="switch" type="button" role="switch" aria-checked="false" data-toggle="sound"><i></i></button></div>
+      <div class="chart-foot"><span>Synthesised, no audio files.</span></div>
+    </section>
+
+  </section>
+
+  <!-- ================================================ INTEGRATIONS ====== -->
+  <section class="page grid" data-page="integrations">
+
+    <section class="panel span-7" data-widget="apod" aria-label="Astronomy picture">
+      <div class="panel-head">
+        <h2>Apod</h2>
+        <span class="panel-note" id="apodDate">&mdash;</span>
+      </div>
+      <div class="apod" id="apodBox">
+        <p class="set-note">Loading today's astronomy picture&hellip;</p>
+      </div>
+    </section>
+
+    <section class="panel span-5" data-widget="iss" aria-label="ISS tracker">
+      <div class="panel-head">
+        <h2>Iss</h2>
+        <span class="panel-note" id="issStamp">&mdash;</span>
+      </div>
+      <canvas id="issMap" aria-label="ISS ground position"></canvas>
+      <div class="stat-grid">
+        <div><span>lat</span><b id="issLat">--</b></div>
+        <div><span>lon</span><b id="issLon">--</b></div>
+        <div><span>alt</span><b id="issAlt">--</b></div>
+        <div><span>speed</span><b id="issVel">--</b></div>
+      </div>
+    </section>
+
+    <section class="panel span-6" data-widget="github" aria-label="GitHub activity">
+      <div class="panel-head">
+        <h2>GitHub</h2>
+        <span class="panel-note" id="ghNote">set a user in settings</span>
+      </div>
+      <ol class="feed" id="ghList"></ol>
+    </section>
+
+    <section class="panel span-3" data-widget="radio" aria-label="Radio">
+      <div class="panel-head">
+        <h2>Radio</h2>
+        <span class="panel-note" id="radioNote">stopped</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn" type="button" data-stream="https://ice1.somafm.com/groovesalad-128-mp3">groove</button>
+        <button class="btn" type="button" data-stream="https://ice1.somafm.com/deepspaceone-128-mp3">deep</button>
+        <button class="btn" type="button" data-stream="https://ice1.somafm.com/dronezone-128-mp3">drone</button>
+      </div>
+      <button class="btn" type="button" id="radioStop">stop</button>
+      <audio id="radioAudio" preload="none"></audio>
+      <div class="chart-foot"><span>somafm streams</span></div>
+    </section>
+
+    <section class="panel span-3" data-widget="facts" aria-label="Facts">
+      <div class="panel-head">
+        <h2>Almanac</h2>
+        <span class="panel-note">rotating</span>
+      </div>
+      <p class="fact" id="factText">&mdash;</p>
+      <button class="btn" type="button" id="factNext">Another</button>
+    </section>
+
+  </section>
+
+  <!-- ==================================================== SETTINGS ====== -->
+  <section class="page grid" data-page="settings">
+    <div class="settings-grid">
+
+      <section class="set-group">
+        <h3>Theme</h3>
+        <div class="theme-grid" id="themeGrid">
+          <button class="theme-card" type="button" data-theme-opt="paper" aria-pressed="true">
+            <span class="theme-chips"><i style="background:#ede8d0"></i><i style="background:#c9c5b1"></i><i style="background:#2b2b2b"></i><i style="background:#bb6c43"></i></span>
+            <span class="theme-name">Cream</span>
+          </button>
+          <button class="theme-card" type="button" data-theme-opt="graphite" aria-pressed="false">
+            <span class="theme-chips"><i style="background:#000000"></i><i style="background:#464033"></i><i style="background:#d1d0d0"></i><i style="background:#c8906d"></i></span>
+            <span class="theme-name">Graphite</span>
+          </button>
+          <button class="theme-card" type="button" data-theme-opt="jade" aria-pressed="false">
+            <span class="theme-chips"><i style="background:#e6e6e6"></i><i style="background:#bac8b1"></i><i style="background:#404e3b"></i><i style="background:#7b9669"></i></span>
+            <span class="theme-name">Sage</span>
+          </button>
+          <button class="theme-card" type="button" data-theme-opt="walnut" aria-pressed="false">
+            <span class="theme-chips"><i style="background:#ebefee"></i><i style="background:#ccb499"></i><i style="background:#4a413c"></i><i style="background:#c8906d"></i></span>
+            <span class="theme-name">Walnut</span>
+          </button>
+          <button class="theme-card" type="button" data-theme-opt="olive" aria-pressed="false">
+            <span class="theme-chips"><i style="background:#3a423b"></i><i style="background:#79472f"></i><i style="background:#f2cfab"></i><i style="background:#348080"></i></span>
+            <span class="theme-name">Olive</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="set-group">
+        <h3>Accent</h3>
+        <div class="swatch-row" id="accentRow">
+          <button class="swatch swatch-auto" type="button" data-accent="auto" aria-pressed="true" title="Theme default">auto</button>
+          <button class="swatch" type="button" data-accent="#bb6c43" style="--c:#bb6c43" aria-pressed="false" title="Clay"><i></i></button>
+          <button class="swatch" type="button" data-accent="#c25f5f" style="--c:#c25f5f" aria-pressed="false" title="Brick"><i></i></button>
+          <button class="swatch" type="button" data-accent="#0b735f" style="--c:#0b735f" aria-pressed="false" title="Deep green"><i></i></button>
+          <button class="swatch" type="button" data-accent="#384166" style="--c:#384166" aria-pressed="false" title="Navy"><i></i></button>
+          <button class="swatch" type="button" data-accent="#79472f" style="--c:#79472f" aria-pressed="false" title="Umber"><i></i></button>
+        </div>
+        <h3>Units &amp; motion</h3>
+        <div class="seg seg-wide" id="unitSeg" role="group" aria-label="Temperature units">
+          <button type="button" data-unit="c" class="on" aria-pressed="true">&deg;C</button>
+          <button type="button" data-unit="f" aria-pressed="false">&deg;F</button>
+        </div>
+        <div class="set-row"><span class="set-label">Matrix background</span>
+          <button class="switch" type="button" role="switch" aria-checked="false" data-toggle="matrixMode"><i></i></button></div>
+      </section>
+
+      <section class="set-group">
+        <h3>Layout</h3>
+        <div class="seg seg-wide" id="layoutMode" role="group" aria-label="Layout mode">
+          <button type="button" data-mode="auto" class="on" aria-pressed="true">auto</button>
+          <button type="button" data-mode="portrait" aria-pressed="false">portrait</button>
+          <button type="button" data-mode="compact" aria-pressed="false">compact</button>
+          <button type="button" data-mode="wide" aria-pressed="false">wide</button>
+        </div>
+        <div class="seg seg-wide" id="layoutDensity" role="group" aria-label="Density">
+          <button type="button" data-density="tight" aria-pressed="false">tight</button>
+          <button type="button" data-density="normal" class="on" aria-pressed="true">normal</button>
+          <button type="button" data-density="roomy" aria-pressed="false">roomy</button>
+        </div>
+        <p class="set-note" id="layoutNote">auto</p>
+        <p class="set-note">Auto counts columns from the width: one under 520 px, two to 880, three to 1360, four above. A vertical monitor lands on three. Portrait pins three, compact two, wide four - every widget then takes one to four of those columns.</p>
+      </section>
+
+      <section class="set-group">
+        <h3>Widgets</h3>
+        <p class="set-note">Drag a panel by its title to reorder. The box cycles each widget's width (auto, 1, 2, 3, 4 columns); the switch hides it.</p>
+        <div class="widget-list" id="widgetList"></div>
+      </section>
+
+      <section class="set-group">
+        <h3>Weather location</h3>
+        <div class="set-row set-row-field">
+          <input type="text" id="cityInput" placeholder="City, e.g. Vienna" autocomplete="off" spellcheck="false">
+          <button class="btn" type="button" id="cityFind">Find</button>
+        </div>
+        <div class="set-row">
+          <span class="set-label">Ask the browser</span>
+          <button class="btn" type="button" id="cityDetect">Detect</button>
+        </div>
+        <p class="set-note" id="cityNote">No location set.</p>
+        <h3>Time zones</h3>
+        <div class="set-row set-row-field">
+          <input type="text" id="zoneInput" placeholder="Europe/London, Asia/Tokyo" autocomplete="off" spellcheck="false">
+          <button class="btn" type="button" id="zoneSave">Save</button>
+        </div>
+        <h3>GitHub user</h3>
+        <div class="set-row set-row-field">
+          <input type="text" id="ghInput" placeholder="octocat" autocomplete="off" spellcheck="false">
+          <button class="btn" type="button" id="ghSave">Save</button>
+        </div>
+      </section>
+
+      <section class="set-group">
+        <h3>News &amp; refresh</h3>
+        <div class="seg seg-wide" id="newsSeg" role="group" aria-label="News source">
+          <button type="button" data-source="hn" class="on" aria-pressed="true">hacker news</button>
+          <button type="button" data-source="arduino" aria-pressed="false">arduino commits</button>
+        </div>
+        <div class="seg seg-wide" id="rateSeg" role="group" aria-label="Refresh interval">
+          <button type="button" data-rate="1000" aria-pressed="false">1 s</button>
+          <button type="button" data-rate="1500" class="on" aria-pressed="true">1.5 s</button>
+          <button type="button" data-rate="3000" aria-pressed="false">3 s</button>
+          <button type="button" data-rate="5000" aria-pressed="false">5 s</button>
+        </div>
+        <h3>Weather panels</h3>
+        <p class="set-note">Weather, Wire and Markets are switched from the widget list above, next to every other panel.</p>
+      </section>
+
+      <section class="set-group">
+        <h3>Storage</h3>
+        <p class="set-note" id="storageNote">Reading local storage&hellip;</p>
+        <button class="btn" type="button" id="clearHistory">Clear history buffer</button>
+        <button class="btn danger" type="button" id="settingsReset">Reset everything</button>
+        <p class="set-note">Settings live in this browser only. Nothing is sent to the board except control commands.</p>
+      </section>
+
+    </div>
+  </section>
+
+</main>
+
+<footer class="ftr">
+  <span><b id="ftrMode">booting</b> &middot; <span id="ftrRate">polling every 1.5 s</span> &middot; <span id="ftrMem">0 KB state</span></span>
+  <span class="ftr-note">no frameworks &middot; stdlib server &middot; <span id="ftrTheme">cream</span></span>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<canvas id="matrixBg" class="matrix-bg" aria-hidden="true" hidden></canvas>
+
+<noscript><p class="noscript">Caelix Dashboard needs JavaScript enabled.</p></noscript>
+</body>
+</html>

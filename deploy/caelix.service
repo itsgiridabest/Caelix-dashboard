@@ -1,0 +1,27 @@
+[Unit]
+Description=Caelix Dashboard (Arduino UNO Q)
+Documentation=https://docs.arduino.cc/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=arduino
+WorkingDirectory=/home/arduino/caelix
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 /home/arduino/caelix/server.py --host 0.0.0.0 --port 8080 --log-file /var/log/syslog
+Restart=on-failure
+RestartSec=3
+
+# keep the dashboard a guest on the board: one core, 128 MB, low priority
+CPUQuota=25%
+MemoryMax=128M
+Nice=5
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target
